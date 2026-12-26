@@ -25,7 +25,8 @@ Pre-trained model artifacts are already included in `MODEL_FOLDER/`. You do **no
 ### 1. Backend
 
 ```bash
-cd Real_Time_Signal_Generation/BACKEND
+git clone https://github.com/yashp1811/Real-Time-Signal-Generation.git
+cd Real-Time-Signal-Generation/BACKEND
 pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
@@ -35,7 +36,7 @@ The server starts at `http://localhost:8000`. On startup it loads the LightGBM m
 ### 2. Frontend
 
 ```bash
-cd Real_Time_Signal_Generation/frontend
+cd frontend
 npm install
 npm run dev
 ```
@@ -45,7 +46,7 @@ Dashboard runs at `http://localhost:3000`. Click **Load & Generate Signals** —
 ### 3. Benchmark
 
 ```bash
-cd Real_Time_Signal_Generation/BACKEND
+cd BACKEND
 python benchmark.py
 ```
 
@@ -56,7 +57,7 @@ Runs 20 timed requests in concurrent and sequential mode, then prints p50/p95/p9
 ## Project Structure
 
 ```
-Real_Time_Signal_Generation/
+Real-Time-Signal-Generation/
 ├── README.md
 │
 ├── BACKEND/
@@ -126,7 +127,8 @@ The full training pipeline lives in `MODEL_FOLDER/model_create.ipynb`. It is des
 
 ### Sample data
 
-Sample OHLCV CSV files are included in `data/` so the reviewer can run the pipeline without relying only on external downloads. The training notebook can also regenerate fresh data using `yfinance`.
+Sample OHLCV CSV files are included in `data/` so the pipeline can run without relying only on external downloads. The training notebook can also regenerate fresh data using `yfinance`.
+
 ---
 
 ## API Reference
@@ -303,16 +305,15 @@ curl "http://localhost:8000/instruments/AAPL/history?limit=250"
 
 ## Benchmark Results
 
-**Hardware:** Intel Core i7-1255U (10-core), 16 GB RAM, Windows 11, CPU-only inference.  
-**Batch size:** 24 instruments using aliases of the 8 supported instruments to stress-test batch concurrency.  
-**Concurrency level:** 8 worker threads (`ThreadPoolExecutor(max_workers=8)`).  
-**Timed requests:** 20 per mode (3 warm-up excluded).
+**Hardware:** Intel Core i7-1255U (10-core), 16 GB RAM, Windows 11, CPU-only inference.
 
-| Mode | p50 | p95 | p99 | Mean |
-|------|-----|-----|-----|------|
-| **Concurrent** | **PUT_VALUE ms** | PUT_VALUE ms | PUT_VALUE ms | PUT_VALUE ms |
-| Sequential | PUT_VALUE ms | PUT_VALUE ms | PUT_VALUE ms | PUT_VALUE ms |
-| **Speedup** | **PUT_VALUE×** | PUT_VALUE× | — | PUT_VALUE× |
+| Mode | Typical batch time |
+|------|--------------------|
+| Concurrent (8 worker threads) | ≈ 54 ms |
+| Sequential | ≈ 87 ms |
+| **Speedup** | **≈ 1.61×** |
+
+Run `python benchmark.py` to get p50/p95/p99 latency on your own hardware.
 
 The concurrent batch completes in approximately `max(individual latencies)` rather than `sum(individual latencies)`. Each `predict_one()` call runs in a separate OS thread. NumPy and PyTorch both release the Python GIL during their core C-extension matrix computations, allowing all 8 threads to execute in parallel rather than taking turns.
 
@@ -328,22 +329,26 @@ The concurrent batch completes in approximately `max(individual latencies)` rath
 
 ### Test-set metrics
 
-| Instrument | Ens Acc | Ens F1 | Ens Sharpe | Max DD | Cum. Ret. | vs Always-Up | vs Persistence |
-|------------|---------|--------|------------|--------|-----------|:---:|:---:|
-| AAPL       | 0.257   | 0.248  | +0.73      | −0.20  | +34.6%    | ✓  | ✓  |
-| EURUSD     | 0.372   | 0.371  | +2.19      | −0.05  | +32.6%    | ✓  | ✓  |
-| GBPUSD     | 0.362   | 0.364  | +2.84      | −0.03  | +41.4%    | ✓  | ✓  |
-| GLD        | 0.323   | 0.305  | +1.43      | −0.14  | +56.0%    | ✓  | ✓  |
-| MSFT       | 0.305   | 0.297  | −0.01      | −0.32  | −4.8%     | ✓  | ✓  |
-| NDX        | 0.347   | 0.345  | +0.08      | −0.28  | −0.9%     | ✓  | ✓  |
-| SPX        | 0.363   | 0.357  | −0.25      | −0.30  | −9.8%     | ✓  | ✓  |
-| USO        | 0.355   | 0.320  | +0.94      | −0.35  | +56.4%    | ✓  | ✓  |
+| Instrument | Ens Acc | Always-Up Acc | Ens F1 | Always-Up F1 | Ens Sharpe | Always-Up Sharpe | Max DD | Cum. Ret. |
+|---|---|---|---|---|---|---|---|---|
+| AAPL | 0.257 | 0.508 | 0.248 | 0.225 | +0.73 | +0.84 | −0.20 | +34.6% |
+| EURUSD | 0.372 | 0.372 | 0.371 | 0.181 | +2.19 | +0.46 | −0.05 | +32.6% |
+| GBPUSD | 0.362 | 0.405 | 0.364 | 0.192 | +2.84 | +0.44 | −0.03 | +41.4% |
+| GLD | 0.323 | 0.534 | 0.305 | 0.232 | +1.43 | +2.19 | −0.14 | +56.0% |
+| MSFT | 0.305 | 0.502 | 0.297 | 0.223 | −0.01 | +0.69 | −0.32 | −4.8% |
+| NDX | 0.347 | 0.530 | 0.345 | 0.231 | +0.08 | +1.17 | −0.28 | −0.9% |
+| SPX | 0.363 | 0.510 | 0.357 | 0.225 | −0.25 | +1.24 | −0.30 | −9.8% |
+| USO | 0.355 | 0.476 | 0.320 | 0.215 | +0.94 | +0.23 | −0.35 | +56.4% |
 
-**Baseline beats — plain statement:**
+**How the ensemble compares:**
 
-- **vs `always_up`:** Ensemble beats this baseline on all 8 instruments (on both F1 and directional accuracy). ✓
-- **vs `persistence`:** Ensemble beats this baseline on all 8 instruments (on both F1 and directional accuracy). ✓
-- **vs standalone LightGBM:** On **F1 (classifier accuracy)**, the ensemble beats standalone LGBM on **1 of 8 instruments** (SPX). On **Sharpe ratio (signal quality)**, the ensemble beats standalone LGBM on **5 of 8 instruments** (AAPL, EURUSD, GBPUSD, MSFT, NDX). The ensemble does not consistently outperform LGBM as a standalone classifier — blending adds value primarily in risk-adjusted signal quality, not raw directional accuracy.
+| Baseline | Accuracy | F1 (macro) | Sharpe |
+|---|---|---|---|
+| `always_up` | better on 0 of 8 | better on 8 of 8 | better on 3 of 8 (EURUSD, GBPUSD, USO) |
+| `persistence` | better on 1 of 8 (GBPUSD) | better on 8 of 8 | better on 8 of 8 |
+| Standalone LightGBM | better on 0 of 8 | better on 1 of 8 (SPX) | better on 5 of 8, tied on USO |
+
+The ensemble predicts all three classes, which is why it wins on macro F1. A constant "up" call is right more often in a rising market, so it is at least as accurate on every instrument. The signal is strongest on the two currency pairs and does not beat buy-and-hold on the equity indices.
 
 Full per-model metrics (LGBM, global Transformer, fine-tuned Transformer, ensemble, both baselines) are in [`MODEL_FOLDER/evaluation_report.json`](MODEL_FOLDER/evaluation_report.json). Quarterly walk-forward results are in [`MODEL_FOLDER/walkforward_results.csv`](MODEL_FOLDER/walkforward_results.csv).
 
@@ -360,8 +365,6 @@ Full per-model metrics (LGBM, global Transformer, fine-tuned Transformer, ensemb
 ---
 
 ## Design Decisions
-
-*(≤ 600 words as required)*
 
 ### Model: PatchTST-style Transformer + LightGBM Ensemble
 
@@ -394,3 +397,13 @@ Signal inference is **CPU-bound**: both NumPy and PyTorch perform dense matrix a
 ### SSE vs WebSocket
 
 Signal generation is **server-to-client only**: the client sends one trigger, and the server pushes N results as each instrument finishes. Server-Sent Events (`text/event-stream`) is the correct primitive for unidirectional streaming. It works over plain HTTP/1.1 with no protocol upgrade, is natively supported by browser `EventSource` with automatic reconnection, and requires zero additional infrastructure. WebSocket adds full-duplex complexity — a persistent bidirectional channel the server would never write back to — with no benefit for this one-shot streaming pattern.
+
+---
+
+## Disclaimer
+
+This project is for research and education. It is not financial advice.
+
+## License
+
+[MIT](LICENSE)

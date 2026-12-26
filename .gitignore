@@ -32,5 +32,5 @@ frontend/build/
 frontend/tsconfig.tsbuildinfo
 frontend/next-env.d.ts
 
-# ── Assessment PDF (optional — uncomment to exclude) ─────────────────────────
-# *.pdf
+# ── Documents ─────────────────────────────────────────────────────────────────
+*.pdf
